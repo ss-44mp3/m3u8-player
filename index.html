@@ -381,7 +381,49 @@
         const toastNotification = document.getElementById('toast-notification');
         const toastText = document.getElementById('toast-text');
         const streamInfoPill = document.getElementById('stream-info-pill');
+        const globalStatusBadge = document.getElementById('global-status-badge');
         const errorBanner = document.getElementById('error-banner');
+        const errorTitle = document.getElementById('error-title');
+        const errorMessage = document.getElementById('error-message');
+        const closeErrorBtn = document.getElementById('close-error-btn');
+
+        // عناصر المشغل
+        const playerContainer = document.getElementById('player-container');
+        const video = document.getElementById('video-element');
+        const emptyState = document.getElementById('empty-state');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const centerPlayBtn = document.getElementById('center-play-btn');
+        const controlsOverlay = document.getElementById('controls-overlay');
+
+        // أزرار وشرائط التحكم
+        const progressWrapper = document.getElementById('progress-wrapper');
+        const seekTooltip = document.getElementById('seek-tooltip');
+        const bufferBar = document.getElementById('buffer-bar');
+        const progressBar = document.getElementById('progress-bar');
+        const seekSlider = document.getElementById('seek-slider');
+        const playPauseBtn = document.getElementById('play-pause-btn');
+        const iconPlay = document.getElementById('icon-play');
+        const iconPause = document.getElementById('icon-pause');
+        const rewindBtn = document.getElementById('rewind-btn');
+        const forwardBtn = document.getElementById('forward-btn');
+        const muteBtn = document.getElementById('mute-btn');
+        const iconVolHigh = document.getElementById('icon-vol-high');
+        const iconVolMute = document.getElementById('icon-vol-mute');
+        const volumeSlider = document.getElementById('volume-slider');
+        const liveBadge = document.getElementById('live-badge');
+        const timeDisplay = document.getElementById('time-display');
+        const speedBtn = document.getElementById('speed-btn');
+        const speedLabel = document.getElementById('speed-label');
+        const speedMenu = document.getElementById('speed-menu');
+        const qualityBtn = document.getElementById('quality-btn');
+        const qualityLabel = document.getElementById('quality-label');
+        const qualityMenu = document.getElementById('quality-menu');
+        const qualityOptionsList = document.getElementById('quality-options-list');
+        const pipBtn = document.getElementById('pip-btn');
+        const fullscreenBtn = document.getElementById('fullscreen-btn');
+        const iconFsEnter = document.getElementById('icon-fs-enter');
+        const iconFsExit = document.getElementById('icon-fs-exit');
+
         // الإحصائيات التقنية المدمجة
         const statType = document.getElementById('stat-type');
         const statResolution = document.getElementById('stat-resolution');
@@ -392,6 +434,18 @@
         let controlsTimeout = null;
         let isSeeking = false;
         let toastTimeout = null;
+
+        // تنسيق الوقت (ساعات:دقائق:ثوانٍ)
+        function formatTime(seconds) {
+            if (!seconds || !isFinite(seconds)) return '00:00';
+            const total = Math.floor(seconds);
+            const h = Math.floor(total / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            const s = total % 60;
+            const mm = String(m).padStart(2, '0');
+            const ss = String(s).padStart(2, '0');
+            return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+        }
 
         // عرض إشعار منبثق (Toast)
         function showToast(message) {
