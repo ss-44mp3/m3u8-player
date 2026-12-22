@@ -1,1017 +1,767 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" class="dark">
+<html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مشغل البث المباشر والفيديو (HLS / M3U8)</title>
-    <!-- تحميل خط القاهرة (Cairo) لدعم اللغة العربية بشكل أنيق -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- تحميل مكتبة Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- تحميل مكتبة HLS.js لتشغيل روابط m3u8 -->
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Cairo', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        body {
-            font-family: 'Cairo', sans-serif;
-            background-color: #09090b;
-            color: #f4f4f5;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مشغل فيديو HLS | تطوير فيصل الحربي</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root {
+      --bg: #09090d;
+      --surface: #121218;
+      --surface-hover: #1c1c26;
+      --border: #252532;
+      --text: #f4f4f8;
+      --muted: #8b8b9e;
+      --accent-1: #8b5cf6;
+      --accent-2: #4f46e5;
+      --accent-hover: #6d28d9;
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius: 16px;
+    }
 
-        /* تخصيص شريط التقدم (Progress Bar) */
-        input[type="range"].custom-slider {
-            -webkit-appearance: none;
-            appearance: none;
-            background: transparent;
-            cursor: pointer;
-        }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-        input[type="range"].custom-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            height: 14px;
-            width: 14px;
-            border-radius: 50%;
-            background: #6366f1;
-            box-shadow: 0 0 10px rgba(99, 102, 241, 0.8);
-            transition: transform 0.15s ease;
-        }
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.6;
+    }
 
-        input[type="range"].custom-slider:hover::-webkit-slider-thumb {
-            transform: scale(1.25);
-        }
+    .container {
+      width: 100%;
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 20px 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
 
-        /* إخفاء شريط التمرير في القوائم المنسدلة */
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
+    /* الشريط العلوي */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
 
-        /* تأثير التدرج لخلفية أدوات التحكم */
-        .controls-gradient {
-            background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.5) 55%, rgba(0, 0, 0, 0) 100%);
-        }
-        
-        /* منع التحديد المزعج أثناء النقر المتكرر */
-        .select-none {
-            user-select: none;
-            -webkit-user-select: none;
-        }
-    </style>
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(139, 92, 246, 0.3);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--muted);
+      transition: background-color 0.2s;
+    }
+
+    .status-pill.ready .status-dot { background-color: var(--muted); }
+    .status-pill.loading .status-dot { background-color: var(--accent-1); box-shadow: 0 0 8px var(--accent-1); }
+    .status-pill.playing .status-dot { background-color: var(--success); box-shadow: 0 0 8px var(--success); }
+    .status-pill.playing { color: var(--text); }
+    .status-pill.error .status-dot { background-color: var(--danger); }
+    .status-pill.error { color: #fca5a5; }
+
+    /* صندوق إدخال الرابط */
+    .input-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .url-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+
+    .link-icon {
+      position: absolute;
+      right: 14px;
+      color: var(--muted);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+
+    .url-wrapper input {
+      width: 100%;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 14px 44px 14px 38px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 14px;
+      direction: ltr;
+      text-align: left;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .url-wrapper input::placeholder {
+      color: #5c5c70;
+    }
+
+    .url-wrapper input:focus {
+      border-color: var(--accent-1);
+    }
+
+    .clear-btn {
+      position: absolute;
+      left: 12px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 4px;
+      display: none;
+    }
+
+    .clear-btn:hover {
+      color: var(--text);
+    }
+
+    .actions-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn {
+      border: none;
+      padding: 13px 20px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, background-color 0.2s, transform 0.1s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      flex: 1;
+      background: linear-gradient(90deg, var(--accent-2), #6366f1);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+    }
+
+    .btn-secondary {
+      background-color: var(--surface-hover);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 13px 22px;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover {
+      background-color: #262633;
+    }
+
+    /* رسالة الحالة أو الخطأ */
+    .status-bar {
+      display: none;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      border: 1px solid transparent;
+    }
+
+    .status-bar.error {
+      display: block;
+      background-color: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .status-bar.info {
+      display: block;
+      background-color: rgba(139, 92, 246, 0.12);
+      border-color: rgba(139, 92, 246, 0.35);
+      color: #c4b5fd;
+    }
+
+    .status-bar.success {
+      display: block;
+      background-color: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+
+    /* مشغل الفيديو */
+    .player-card {
+      background-color: #050507;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      position: relative;
+      aspect-ratio: 16 / 9;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #000;
+    }
+
+    .empty-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background-color: #0c0c10;
+      z-index: 2;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .empty-overlay.hidden {
+      display: none;
+    }
+
+    .empty-icon-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background-color: var(--surface-hover);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #7c7cf2;
+    }
+
+    .empty-overlay p {
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .empty-overlay strong {
+      color: var(--text);
+    }
+
+    .empty-overlay .highlight {
+      color: #818cf8;
+      font-weight: 700;
+    }
+
+    /* شريط التحكم (الجودة والسرعة فقط) */
+    .controls {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .control-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .control-item label {
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    select {
+      background-color: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      cursor: pointer;
+      min-width: 120px;
+      transition: border-color 0.2s;
+    }
+
+    select:focus {
+      border-color: var(--accent-1);
+    }
+
+    /* شريط المعلومات التقنية */
+    .info-bar {
+      display: none;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      justify-content: space-around;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .info-bar.visible {
+      display: flex;
+    }
+
+    .info-item span {
+      color: var(--muted);
+      margin-left: 6px;
+    }
+
+    .info-item strong {
+      color: var(--text);
+      direction: ltr;
+      display: inline-block;
+    }
+
+    /* وضع العرض المباشر */
+    body.direct-view-mode .input-card,
+    body.direct-view-mode .info-bar {
+      display: none !important;
+    }
+
+    /* التذييل */
+    footer {
+      text-align: center;
+      padding: 20px 16px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .dev-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      padding: 7px 20px;
+      border-radius: 999px;
+      color: var(--text);
+      font-weight: 600;
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-start py-6 px-3 sm:px-6 lg:px-8 selection:bg-indigo-500 selection:text-white">
+<body>
 
-    <!-- حاوية الصفحة الرئيسية -->
-    <div class="w-full max-w-4xl space-y-5">
-        
-        <!-- الترويسة المدمجة -->
-        <header class="flex items-center justify-between gap-4 pb-3 border-b border-zinc-800/80">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-                <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">مشغل فيديو HLS</h1>
-            </div>
-            
-            <!-- شارة الحالة -->
-            <div id="global-status-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-400">
-                <span class="w-2 h-2 rounded-full bg-zinc-600"></span>
-                <span>جاهز</span>
-            </div>
-        </header>
-
-        <!-- شريط إدخال الرابط + زر تشغيل + زر مشاركة -->
-        <section class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-3 backdrop-blur-sm">
-            <form id="stream-form" class="flex flex-col sm:flex-row gap-2.5">
-                <div class="relative flex-1">
-                    <div class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-zinc-500">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
-                        </svg>
-                    </div>
-                    <input 
-                        type="url" 
-                        id="m3u8-input" 
-                        dir="ltr"
-                        placeholder="https://example.com/stream/playlist.m3u8" 
-                        class="w-full bg-zinc-950 border border-zinc-700/70 text-white text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block pr-10 pl-9 py-2.5 transition-all placeholder:text-zinc-600"
-                        required
-                    >
-                    <button type="button" id="clear-input-btn" title="مسح الرابط" class="hidden absolute inset-y-0 left-0 items-center pl-3 text-zinc-500 hover:text-zinc-300 transition-colors">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                        </svg>
-                    </button>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button 
-                        type="submit" 
-                        class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-semibold rounded-xl px-5 py-2.5 text-sm transition-all shadow-lg shadow-indigo-600/20 whitespace-nowrap"
-                    >
-                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                        <span>تشغيل</span>
-                    </button>
-                    <button 
-                        type="button" 
-                        id="share-btn"
-                        title="مشاركة رابط البث المباشر"
-                        class="inline-flex items-center justify-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 active:scale-[0.98] border border-zinc-700/80 text-zinc-200 font-semibold rounded-xl px-4 py-2.5 text-sm transition-all whitespace-nowrap"
-                    >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
-                        </svg>
-                        <span>مشاركة</span>
-                    </button>
-                </div>
-            </form>
-
-            <!-- مربع عنوان الفيديو (اختياري) -->
-            <div class="mt-2.5 relative">
-                <div class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-zinc-500">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/>
-                    </svg>
-                </div>
-                <input 
-                    type="text" 
-                    id="video-title-input" 
-                    placeholder="عنوان الفيديو (اختياري) — يظهر أعلى المشغل وعند المشاركة" 
-                    class="w-full bg-zinc-950/80 border border-zinc-800/80 text-white text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block pr-10 pl-4 py-2 transition-all placeholder:text-zinc-600"
-                >
-            </div>
-        </section>
-
-        <!-- عرض عنوان الفيديو أعلى المشغل (مخفي افتراضياً حتى يُكتب عنوان) -->
-        <div id="video-title-display" class="hidden px-4 py-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 flex items-center gap-2.5">
-            <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
-            <h2 id="video-title-text" class="text-sm sm:text-base font-bold text-white truncate"></h2>
+  <div class="container">
+    <header id="page-header">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"/>
+          </svg>
         </div>
+        <h1>مشغل فيديو HLS</h1>
+      </div>
 
-        <!-- رسالة الخطأ (مخفية افتراضياً) -->
-        <div id="error-banner" class="hidden bg-red-500/10 border border-red-500/30 rounded-2xl p-4 flex items-start gap-3 text-red-200 transition-all">
-            <svg class="w-5 h-5 text-red-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            <div class="flex-1 text-sm">
-                <h3 id="error-title" class="font-bold text-red-300">حدث خطأ أثناء تشغيل الرابط</h3>
-                <p id="error-message" class="text-red-200/80 mt-0.5 leading-relaxed"></p>
-            </div>
-            <button type="button" id="close-error-btn" class="text-red-400 hover:text-red-200 p-1">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
+      <div class="status-pill ready" id="statusPill">
+        <span class="status-dot"></span>
+        <span id="statusPillText">جاهز</span>
+      </div>
+    </header>
+
+    <section class="input-card" id="input-section">
+      <div class="url-wrapper">
+        <span class="link-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+        </span>
+        <input type="url" id="urlInput" placeholder="https://example.com/stream/playlist.m3u8" autocomplete="off" />
+        <button type="button" class="clear-btn" id="clearBtn" title="مسح">✕</button>
+      </div>
+
+      <div class="actions-row">
+        <button type="button" class="btn btn-primary" id="playBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6 4 20 12 6 20 6 4"/>
+          </svg>
+          <span>تشغيل</span>
+        </button>
+
+        <button type="button" class="btn btn-secondary" id="shareBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"/>
+            <circle cx="6" cy="12" r="3"/>
+            <circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+          <span>مشاركة</span>
+        </button>
+      </div>
+    </section>
+
+    <div id="statusBar" class="status-bar"></div>
+
+    <div class="player-card">
+      <div class="empty-overlay" id="emptyOverlay">
+        <div class="empty-icon-circle">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 7l-7 5 7 5V7z"/>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+          </svg>
         </div>
-
-        <!-- حاوية مشغل الفيديو الرئيسية -->
-        <section id="player-container" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border border-zinc-800/90 group select-none">
-            
-            <!-- عنصر الفيديو -->
-            <video id="video-element" class="w-full h-full object-contain bg-black" playsinline></video>
-
-            <!-- شاشة الانتظار الأولية (قبل تشغيل أي رابط) -->
-            <div id="empty-state" class="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950/95 text-center p-6 z-20">
-                <div class="w-14 h-14 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3">
-                    <svg class="w-7 h-7 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-                    </svg>
-                </div>
-                <p class="text-sm text-zinc-400 max-w-sm">الصق رابط <span class="text-indigo-400 font-mono">m3u8</span> في الأعلى واضغط <span class="text-zinc-200 font-semibold">تشغيل</span></p>
-            </div>
-
-            <!-- مؤشر التحميل (Spinner) -->
-            <div id="loading-spinner" class="hidden absolute inset-0 flex items-center justify-center bg-black/40 pointer-events-none z-20">
-                <div class="w-12 h-12 rounded-full border-4 border-zinc-700 border-t-indigo-500 animate-spin"></div>
-            </div>
-
-            <!-- أيقونة التشغيل/الإيقاف المؤقت السريعة في المنتصف -->
-            <button type="button" id="center-play-btn" class="hidden absolute inset-0 m-auto w-16 h-16 rounded-full bg-indigo-600/90 hover:bg-indigo-500 text-white flex items-center justify-center shadow-xl shadow-black/50 backdrop-blur-sm transition-transform hover:scale-110 z-10">
-                <svg class="w-8 h-8 fill-current translate-x-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-            </button>
-
-            <!-- شريط أدوات التحكم المخصصة -->
-            <div id="controls-overlay" class="hidden absolute inset-x-0 bottom-0 pt-16 pb-3 px-3 sm:px-5 controls-gradient transition-opacity duration-300 z-30">
-                
-                <!-- شريط التقدم الزمني (يظهر بوضوح من اليسار لليمين كما هو متعارف عليه في مشغلات الفيديو) -->
-                <div id="progress-wrapper" class="relative w-full h-5 flex items-center group/progress mb-1" dir="ltr">
-                    <!-- معاينة الوقت عند التمرير -->
-                    <div id="seek-tooltip" class="hidden absolute -top-8 bg-zinc-900/95 border border-zinc-700 text-white text-[11px] font-mono px-2 py-0.5 rounded shadow-lg pointer-events-none -translate-x-1/2">
-                        00:00
-                    </div>
-                    <!-- الخلفية الأساسية للشريط -->
-                    <div class="w-full h-1.5 group-hover/progress:h-2 bg-white/20 rounded-full overflow-hidden transition-all relative">
-                        <!-- شريط التخزين المؤقت (Buffer) -->
-                        <div id="buffer-bar" class="absolute inset-y-0 left-0 bg-white/35 rounded-full" style="width: 0%;"></div>
-                        <!-- شريط التقدم الفعلي -->
-                        <div id="progress-bar" class="absolute inset-y-0 left-0 bg-indigo-500 rounded-full" style="width: 0%;"></div>
-                    </div>
-                    <!-- عنصر الإدخال للتحكم بالسحب -->
-                    <input type="range" id="seek-slider" min="0" max="100" value="0" step="0.1" class="custom-slider absolute inset-0 w-full h-full opacity-0 hover:opacity-100 transition-opacity">
-                </div>
-
-                <!-- صف الأزرار السفلي -->
-                <div class="flex items-center justify-between gap-2 text-white" dir="ltr">
-                    
-                    <!-- الجهة اليسرى: تشغيل، تقديم/تأخير، الصوت، الوقت -->
-                    <div class="flex items-center gap-1 sm:gap-2.5">
-                        <!-- زر تشغيل / إيقاف -->
-                        <button type="button" id="play-pause-btn" title="تشغيل / إيقاف مؤقت (Space)" class="p-2 rounded-lg hover:bg-white/15 transition-colors">
-                            <svg id="icon-play" class="w-5 h-5 sm:w-6 sm:h-6 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                            <svg id="icon-pause" class="hidden w-5 h-5 sm:w-6 sm:h-6 fill-current" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-                        </button>
-
-                        <!-- تأخير 10 ثوانٍ -->
-                        <button type="button" id="rewind-btn" title="تأخير 10 ثوانٍ" class="p-1.5 sm:p-2 rounded-lg hover:bg-white/15 transition-colors text-zinc-200 hover:text-white flex items-center">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.333 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"/>
-                            </svg>
-                        </button>
-
-                        <!-- تقديم 10 ثوانٍ -->
-                        <button type="button" id="forward-btn" title="تقديم 10 ثوانٍ" class="p-1.5 sm:p-2 rounded-lg hover:bg-white/15 transition-colors text-zinc-200 hover:text-white flex items-center">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z"/>
-                            </svg>
-                        </button>
-
-                        <!-- التحكم بالصوت -->
-                        <div class="flex items-center group/volume">
-                            <button type="button" id="mute-btn" title="كتم / تشغيل الصوت (M)" class="p-1.5 sm:p-2 rounded-lg hover:bg-white/15 transition-colors">
-                                <svg id="icon-vol-high" class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
-                                <svg id="icon-vol-mute" class="hidden w-5 h-5 fill-current text-red-400" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
-                            </button>
-                            <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="1" class="hidden sm:block w-16 md:w-20 h-1 ml-1 bg-white/30 rounded-full custom-slider accent-indigo-500">
-                        </div>
-
-                        <!-- الوقت الحالي / المدة الإجمالية أو شارة Live -->
-                        <div class="flex items-center text-xs sm:text-sm font-mono text-zinc-200 px-1.5">
-                            <span id="live-badge" class="hidden items-center gap-1.5 px-2 py-0.5 rounded bg-red-600 text-white font-sans font-bold text-[11px]">
-                                <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-                                مباشر
-                            </span>
-                            <span id="time-display">00:00 / 00:00</span>
-                        </div>
-                    </div>
-
-                    <!-- الجهة اليمنى: السرعة، الجودة، صورة داخل صورة، ملء الشاشة -->
-                    <div class="flex items-center gap-1 sm:gap-2">
-                        
-                        <!-- قائمة سرعة التشغيل -->
-                        <div class="relative">
-                            <button type="button" id="speed-btn" title="سرعة التشغيل" class="px-2 py-1.5 rounded-lg hover:bg-white/15 text-xs font-bold text-zinc-200 hover:text-white transition-colors">
-                                <span id="speed-label">1x</span>
-                            </button>
-                            <div id="speed-menu" dir="rtl" class="hidden absolute bottom-full mb-2 right-0 w-28 bg-zinc-900/95 backdrop-blur-md border border-zinc-700/80 rounded-xl shadow-2xl overflow-hidden py-1 z-40">
-                                <div class="px-3 py-1.5 text-[10px] font-bold text-zinc-400 border-b border-zinc-800">السرعة</div>
-                                <button type="button" data-speed="0.5" class="speed-option w-full text-right px-3 py-1.5 text-xs hover:bg-indigo-600/30 transition-colors">0.5x</button>
-                                <button type="button" data-speed="0.75" class="speed-option w-full text-right px-3 py-1.5 text-xs hover:bg-indigo-600/30 transition-colors">0.75x</button>
-                                <button type="button" data-speed="1" class="speed-option w-full text-right px-3 py-1.5 text-xs bg-indigo-600/20 text-indigo-300 font-bold">1x (عادي)</button>
-                                <button type="button" data-speed="1.25" class="speed-option w-full text-right px-3 py-1.5 text-xs hover:bg-indigo-600/30 transition-colors">1.25x</button>
-                                <button type="button" data-speed="1.5" class="speed-option w-full text-right px-3 py-1.5 text-xs hover:bg-indigo-600/30 transition-colors">1.5x</button>
-                                <button type="button" data-speed="2" class="speed-option w-full text-right px-3 py-1.5 text-xs hover:bg-indigo-600/30 transition-colors">2x</button>
-                            </div>
-                        </div>
-
-                        <!-- قائمة اختيار الجودة (HLS Levels) -->
-                        <div class="relative">
-                            <button type="button" id="quality-btn" title="جودة الفيديو" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-white/15 text-xs font-bold text-zinc-200 hover:text-white transition-colors">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                </svg>
-                                <span id="quality-label">Auto</span>
-                            </button>
-                            <div id="quality-menu" dir="rtl" class="hidden absolute bottom-full mb-2 right-0 w-36 bg-zinc-900/95 backdrop-blur-md border border-zinc-700/80 rounded-xl shadow-2xl overflow-hidden py-1 z-40 max-h-60 overflow-y-auto no-scrollbar">
-                                <div class="px-3 py-1.5 text-[10px] font-bold text-zinc-400 border-b border-zinc-800">جودة الفيديو</div>
-                                <div id="quality-options-list">
-                                    <button type="button" data-level="-1" class="w-full text-right px-3 py-1.5 text-xs bg-indigo-600/20 text-indigo-300 font-bold">تلقائي (Auto)</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- وضع صورة داخل صورة (PiP) -->
-                        <button type="button" id="pip-btn" title="صورة داخل صورة (PiP)" class="p-1.5 sm:p-2 rounded-lg hover:bg-white/15 transition-colors">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/>
-                                <rect x="12" y="12" width="6" height="5" rx="1" fill="currentColor"/>
-                            </svg>
-                        </button>
-
-                        <!-- ملء الشاشة -->
-                        <button type="button" id="fullscreen-btn" title="ملء الشاشة (F)" class="p-1.5 sm:p-2 rounded-lg hover:bg-white/15 transition-colors">
-                            <svg id="icon-fs-enter" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
-                            </svg>
-                            <svg id="icon-fs-exit" class="hidden w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4H4m5 5L3 3m12 6V4h5m-5 5l6-6M9 15v5H4m5-5l-6 6m12-6v5h5m-5-5l6 6"/>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- لوحة المعلومات التقنية للبث -->
-        <section class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-            <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4">
-                <p class="text-xs text-zinc-400 mb-1">نوع البث</p>
-                <p id="stat-type" class="text-sm sm:text-base font-bold text-white">—</p>
-            </div>
-            <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4">
-                <p class="text-xs text-zinc-400 mb-1">الدقة الحالية</p>
-                <p id="stat-resolution" class="text-sm sm:text-base font-bold text-indigo-400 font-mono" dir="ltr">—</p>
-            </div>
-            <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4">
-                <p class="text-xs text-zinc-400 mb-1">معدل البت (Bitrate)</p>
-                <p id="stat-bitrate" class="text-sm sm:text-base font-bold text-white font-mono" dir="ltr">—</p>
-            </div>
-            <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-4">
-                <p class="text-xs text-zinc-400 mb-1">الجودات المتاحة</p>
-                <p id="stat-levels" class="text-sm sm:text-base font-bold text-white">—</p>
-            </div>
-        </section>
-
-        <!-- شريط معلومات تقنية مدمج وبسيط (يظهر فقط عند تحميل فيديو) -->
-        <div id="stream-info-pill" class="hidden flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-4 py-2 rounded-full bg-zinc-900/60 border border-zinc-800/70 text-xs text-zinc-400 mx-auto w-fit">
-            <span class="inline-flex items-center gap-1.5">
-                <span class="text-zinc-500">النوع:</span>
-                <span id="stat-type" class="font-semibold text-zinc-200">—</span>
-            </span>
-            <span class="text-zinc-700">•</span>
-            <span class="inline-flex items-center gap-1.5">
-                <span class="text-zinc-500">الدقة:</span>
-                <span id="stat-resolution" class="font-semibold text-indigo-400 font-mono" dir="ltr">—</span>
-            </span>
-            <span class="text-zinc-700">•</span>
-            <span class="inline-flex items-center gap-1.5">
-                <span class="text-zinc-500">معدل البت:</span>
-                <span id="stat-bitrate" class="font-semibold text-zinc-200 font-mono" dir="ltr">—</span>
-            </span>
-        </div>
-
-        <!-- إشعار منبثق (Toast) للنسخ والمشاركة -->
-        <div id="toast-notification" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 pointer-events-none translate-y-2 transition-all duration-300">
-            <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900/95 border border-indigo-500/40 text-white text-xs sm:text-sm font-medium shadow-2xl backdrop-blur-md">
-                <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                </svg>
-                <span id="toast-text">تم نسخ رابط المشاركة المباشر</span>
-            </div>
-        </div>
-
-        <!-- تذييل الصفحة -->
-        <footer class="text-center text-xs text-zinc-500 pt-3 pb-6">
-            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-zinc-900/80 border border-zinc-800/70">
-                <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                <span class="text-zinc-400">تطوير:</span>
-                <span class="font-bold text-indigo-400 tracking-wide">فيصل الحربي</span>
-            </div>
-        </footer>
+        <p>الصق رابط <span class="highlight">m3u8</span> في الأعلى واضغط <strong>تشغيل</strong></p>
+      </div>
+      <video id="video" controls playsinline></video>
     </div>
 
-    <script>
-        // عناصر الواجهة
-        const streamForm = document.getElementById('stream-form');
-        const m3u8Input = document.getElementById('m3u8-input');
-        const videoTitleInput = document.getElementById('video-title-input');
-        const videoTitleDisplay = document.getElementById('video-title-display');
-        const videoTitleText = document.getElementById('video-title-text');
-        const clearInputBtn = document.getElementById('clear-input-btn');
-        const shareBtn = document.getElementById('share-btn');
-        const toastNotification = document.getElementById('toast-notification');
-        const toastText = document.getElementById('toast-text');
-        const streamInfoPill = document.getElementById('stream-info-pill');
-        const globalStatusBadge = document.getElementById('global-status-badge');
-        const errorBanner = document.getElementById('error-banner');
-        const errorTitle = document.getElementById('error-title');
-        const errorMessage = document.getElementById('error-message');
-        const closeErrorBtn = document.getElementById('close-error-btn');
+    <div class="controls">
+      <div class="control-item">
+        <label for="qualitySelect">الجودة:</label>
+        <select id="qualitySelect">
+          <option value="-1">تلقائي (Auto)</option>
+        </select>
+      </div>
 
-        // عناصر المشغل
-        const playerContainer = document.getElementById('player-container');
-        const video = document.getElementById('video-element');
-        const emptyState = document.getElementById('empty-state');
-        const loadingSpinner = document.getElementById('loading-spinner');
-        const centerPlayBtn = document.getElementById('center-play-btn');
-        const controlsOverlay = document.getElementById('controls-overlay');
+      <div class="control-item">
+        <label for="speedSelect">السرعة:</label>
+        <select id="speedSelect">
+          <option value="0.5">0.5x</option>
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+        </select>
+      </div>
+    </div>
 
-        // أزرار وشرائط التحكم
-        const progressWrapper = document.getElementById('progress-wrapper');
-        const seekTooltip = document.getElementById('seek-tooltip');
-        const bufferBar = document.getElementById('buffer-bar');
-        const progressBar = document.getElementById('progress-bar');
-        const seekSlider = document.getElementById('seek-slider');
-        const playPauseBtn = document.getElementById('play-pause-btn');
-        const iconPlay = document.getElementById('icon-play');
-        const iconPause = document.getElementById('icon-pause');
-        const rewindBtn = document.getElementById('rewind-btn');
-        const forwardBtn = document.getElementById('forward-btn');
-        const muteBtn = document.getElementById('mute-btn');
-        const iconVolHigh = document.getElementById('icon-vol-high');
-        const iconVolMute = document.getElementById('icon-vol-mute');
-        const volumeSlider = document.getElementById('volume-slider');
-        const liveBadge = document.getElementById('live-badge');
-        const timeDisplay = document.getElementById('time-display');
-        const speedBtn = document.getElementById('speed-btn');
-        const speedLabel = document.getElementById('speed-label');
-        const speedMenu = document.getElementById('speed-menu');
-        const qualityBtn = document.getElementById('quality-btn');
-        const qualityLabel = document.getElementById('quality-label');
-        const qualityMenu = document.getElementById('quality-menu');
-        const qualityOptionsList = document.getElementById('quality-options-list');
-        const pipBtn = document.getElementById('pip-btn');
-        const fullscreenBtn = document.getElementById('fullscreen-btn');
-        const iconFsEnter = document.getElementById('icon-fs-enter');
-        const iconFsExit = document.getElementById('icon-fs-exit');
+    <div class="info-bar" id="infoBar">
+      <div class="info-item"><span>الدقة:</span><strong id="streamRes">—</strong></div>
+      <div class="info-item"><span>معدل البت:</span><strong id="streamBitrate">—</strong></div>
+    </div>
+  </div>
 
-        // الإحصائيات التقنية المدمجة
-        const statType = document.getElementById('stat-type');
-        const statResolution = document.getElementById('stat-resolution');
-        const statBitrate = document.getElementById('stat-bitrate');
+  <footer id="page-footer">
+    <div class="dev-badge">تطوير: فيصل الحربي</div>
+  </footer>
 
-        let hls = null;
-        let isLive = false;
-        let controlsTimeout = null;
-        let isSeeking = false;
-        let toastTimeout = null;
+  <script>
+    const video = document.getElementById('video');
+    const urlInput = document.getElementById('urlInput');
+    const clearBtn = document.getElementById('clearBtn');
+    const playBtn = document.getElementById('playBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const qualitySelect = document.getElementById('qualitySelect');
+    const speedSelect = document.getElementById('speedSelect');
+    const statusBar = document.getElementById('statusBar');
+    const statusPill = document.getElementById('statusPill');
+    const statusPillText = document.getElementById('statusPillText');
+    const emptyOverlay = document.getElementById('emptyOverlay');
+    const infoBar = document.getElementById('infoBar');
+    const streamTypeEl = document.getElementById('streamType');
+    const streamResEl = document.getElementById('streamRes');
+    const streamBitrateEl = document.getElementById('streamBitrate');
 
-        // تنسيق الوقت (ساعات:دقائق:ثوانٍ)
-        function formatTime(seconds) {
-            if (!seconds || !isFinite(seconds)) return '00:00';
-            const total = Math.floor(seconds);
-            const h = Math.floor(total / 3600);
-            const m = Math.floor((total % 3600) / 60);
-            const s = total % 60;
-            const mm = String(m).padStart(2, '0');
-            const ss = String(s).padStart(2, '0');
-            return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-        }
+    let hls = null;
 
-        // عرض إشعار منبثق (Toast)
-        function showToast(message) {
-            toastText.textContent = message;
-            toastNotification.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
-            clearTimeout(toastTimeout);
-            toastTimeout = setTimeout(() => {
-                toastNotification.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
-            }, 2600);
-        }
+    function setPill(state, text) {
+      statusPill.className = 'status-pill ' + state;
+      statusPillText.textContent = text;
+    }
 
-        // نسخ نص إلى الحافظة بطريقة متوافقة مع جميع المتصفحات
-        function copyToClipboard(text) {
-            if (navigator.clipboard && window.isSecureContext) {
-                return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
-            }
-            return Promise.resolve(fallbackCopy(text));
-        // تحديث عرض عنوان الفيديو أعلى المشغل وفي تبويب المتصفح
-        function updateVideoTitle(title) {
-            const cleanTitle = (title || '').trim();
-            if (cleanTitle) {
-                videoTitleText.textContent = cleanTitle;
-                videoTitleDisplay.classList.remove('hidden');
-                document.title = `${cleanTitle} | مشغل فيديو HLS`;
-            } else {
-                videoTitleText.textContent = '';
-                videoTitleDisplay.classList.add('hidden');
-                document.title = 'مشغل البث المباشر والفيديو (HLS / M3U8)';
-            }
-        }
+    function showStatus(message, type = 'info') {
+      statusBar.textContent = message;
+      statusBar.className = 'status-bar ' + type;
+    }
 
-        // إنشاء رابط مشاركة مباشر ومشاركته
-        async function shareStream() {
-            const rawUrl = m3u8Input.value.trim();
-            const rawTitle = videoTitleInput.value.trim();
-            if (!rawUrl) {
-                showError('لا يوجد رابط للمشاركة', 'الرجاء إدخال رابط m3u8 أولاً قبل الضغط على زر المشاركة.');
-                m3u8Input.focus();
-                return;
-            }
-            hideError();
-            let shareUrl = `${window.location.origin}${window.location.pathname}?url=${encodeURIComponent(rawUrl)}`;
-            if (rawTitle) {
-                shareUrl += `&title=${encodeURIComponent(rawTitle)}`;
-            }
+    function hideStatus() {
+      statusBar.className = 'status-bar';
+      statusBar.textContent = '';
+    }
 
-            if (navigator.share) {
-                try {
-                    await navigator.share({
-                        title: rawTitle || 'مشاهدة بث مباشر',
-                        text: rawTitle ? `${rawTitle} — افتح رابط البث مباشرة:` : 'افتح رابط البث مباشرة عبر مشغل الفيديو:',
-                        url: shareUrl
-                    });
-                    return;
-                } catch (err) {
-                    // إذا ألغى المستخدم نافذة المشاركة لا نعرض خطأ، ونقوم بالنسخ كبديل في الأخطاء الأخرى
-                    if (err && err.name === 'AbortError') return;
-                }
-            }
+    urlInput.addEventListener('input', () => {
+      clearBtn.style.display = urlInput.value.trim() ? 'block' : 'none';
+    });
 
-            await copyToClipboard(shareUrl);
-            showToast('تم نسخ رابط المشاركة المباشر');
-        }
+    clearBtn.addEventListener('click', () => {
+      urlInput.value = '';
+      clearBtn.style.display = 'none';
+      urlInput.focus();
+    });
 
-        // تحديث شارة الحالة العامة
-        function setStatus(text, colorClass = 'bg-zinc-600') {
-            globalStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full ${colorClass}"></span><span>${text}</span>`;
-        }
+    video.addEventListener('playing', () => {
+      emptyOverlay.classList.add('hidden');
+      setPill('playing', 'يعمل الآن');
+    });
 
-        // عرض رسالة خطأ
-        function showError(title, msg) {
-            errorTitle.textContent = title;
-            errorMessage.textContent = msg;
-            errorBanner.classList.remove('hidden');
-            setStatus('خطأ في التشغيل', 'bg-red-500');
-            loadingSpinner.classList.add('hidden');
-        }
+    video.addEventListener('waiting', () => {
+      setPill('loading', 'جاري التحميل...');
+    });
 
-        function hideError() {
-            errorBanner.classList.add('hidden');
-        }
+    function loadStream(rawUrl) {
+      const url = (rawUrl || '').trim();
+      if (!url) {
+        showStatus('الرجاء إدخال رابط فيديو بصيغة m3u8 أولاً.', 'error');
+        setPill('error', 'رابط مفقود');
+        return;
+      }
 
-        // إعادة تعيين المعلومات التقنية
-        function resetStats() {
-            statType.textContent = '—';
-            statResolution.textContent = '—';
-            statBitrate.textContent = '—';
-            streamInfoPill.classList.add('hidden');
-            streamInfoPill.classList.remove('flex');
-            qualityLabel.textContent = 'Auto';
-            qualityOptionsList.innerHTML = `<button type="button" data-level="-1" class="w-full text-right px-3 py-1.5 text-xs bg-indigo-600/20 text-indigo-300 font-bold">تلقائي (Auto)</button>`;
-        }
+      hideStatus();
+      infoBar.classList.remove('visible');
+      qualitySelect.innerHTML = '<option value="-1">تلقائي (Auto)</option>';
+      emptyOverlay.classList.add('hidden');
+      setPill('loading', 'جاري التحميل...');
 
-        // تحميل وتشغيل رابط m3u8
-        function loadStream(url) {
-            const cleanUrl = url.trim();
-            if (!cleanUrl) return;
+      if (window.location.protocol === 'https:' && url.startsWith('http://')) {
+        showStatus('تنبيه: الموقع يعمل بـ https والرابط يبدأ بـ http، وقد يمنع المتصفح تشغيله.', 'error');
+      }
 
-            hideError();
-            resetStats();
-            emptyState.classList.add('hidden');
-            controlsOverlay.classList.remove('hidden');
-            loadingSpinner.classList.remove('hidden');
-            centerPlayBtn.classList.add('hidden');
-            setStatus('جاري التحميل...', 'bg-amber-400 animate-pulse');
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
 
-            // تدمير أي مثيل سابق لـ HLS
-            if (hls) {
-                hls.destroy();
-                hls = null;
-            }
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
 
-            if (Hls.isSupported()) {
-                hls = new Hls({
-                    enableWorker: true,
-                    lowLatencyMode: false,
-                    maxBufferLength: 30,
-                    maxMaxBufferLength: 60,
-                    backBufferLength: 30,
-                    startLevel: -1,
-                });
+      if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+        hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          maxBufferLength: 30,
+          maxMaxBufferLength: 60
+        });
 
-                hls.loadSource(cleanUrl);
-                hls.attachMedia(video);
+        hls.loadSource(url);
+        hls.attachMedia(video);
 
-                hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
-                    loadingSpinner.classList.add('hidden');
-                    buildQualityMenu(data.levels);
-                    streamInfoPill.classList.remove('hidden');
-                    streamInfoPill.classList.add('flex');
-                    setStatus('جاهز', 'bg-emerald-500');
-                    video.play().catch(() => {
-                        centerPlayBtn.classList.remove('hidden');
-                    });
-                });
-
-                hls.on(Hls.Events.LEVEL_LOADED, (event, data) => {
-                    isLive = data.details.live;
-                    if (isLive) {
-                        liveBadge.classList.remove('hidden');
-                        liveBadge.classList.add('inline-flex');
-                        timeDisplay.classList.add('hidden');
-                        statType.innerHTML = '<span class="text-red-400">بث مباشر (Live)</span>';
-                    } else {
-                        liveBadge.classList.add('hidden');
-                        liveBadge.classList.remove('inline-flex');
-                        timeDisplay.classList.remove('hidden');
-                        statType.textContent = 'فيديو مسجل (VOD)';
-                    }
-                });
-
-                hls.on(Hls.Events.LEVEL_SWITCHED, (event, data) => {
-                    const level = hls.levels[data.level];
-                    if (level) {
-                        if (level.width && level.height) {
-                            statResolution.textContent = `${level.width}x${level.height}`;
-                        }
-                        if (level.bitrate) {
-                            statBitrate.textContent = `${(level.bitrate / 1000000).toFixed(2)} Mbps`;
-                        }
-                        if (hls.autoLevelEnabled) {
-                            qualityLabel.textContent = level.height ? `Auto (${level.height}p)` : 'Auto';
-                        }
-                    }
-                });
-
-                hls.on(Hls.Events.ERROR, (event, data) => {
-                    if (data.fatal) {
-                        switch (data.type) {
-                            case Hls.ErrorTypes.NETWORK_ERROR:
-                                showError(
-                                    'خطأ في الشبكة أو حماية CORS',
-                                    'تعذر الوصول إلى ملف الفيديو (m3u8). تأكد من صحة الرابط وأن الخادم يسمح بالوصول عبر المتصفح (CORS Policy).'
-                                );
-                                break;
-                            case Hls.ErrorTypes.MEDIA_ERROR:
-                                showError(
-                                    'خطأ في ترميز الوسائط',
-                                    'حدثت مشكلة أثناء فك تشفير الفيديو. جاري محاولة الاستعادة التلقائية...'
-                                );
-                                hls.recoverMediaError();
-                                break;
-                            default:
-                                showError(
-                                    'تعذر تشغيل الرابط',
-                                    'الرابط غير صالح أو غير مدعوم. تأكد من أنه رابط بث بصيغة m3u8 صحيح.'
-                                );
-                                hls.destroy();
-                                break;
-                        }
-                    }
-                });
-
-            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-                // دعم متصفح سفاري الأصلي
-                video.src = cleanUrl;
-                video.addEventListener('loadedmetadata', () => {
-                    loadingSpinner.classList.add('hidden');
-                    statType.textContent = 'HLS';
-                    streamInfoPill.classList.remove('hidden');
-                    streamInfoPill.classList.add('flex');
-                    setStatus('يعمل الآن', 'bg-emerald-500');
-                    video.play().catch(() => {
-                        centerPlayBtn.classList.remove('hidden');
-                    });
-                }, { once: true });
-                video.addEventListener('error', () => {
-                    showError('خطأ في التشغيل', 'تعذر تشغيل الرابط على هذا المتصفح.');
-                }, { once: true });
-            } else {
-                showError('المتصفح غير مدعوم', 'متصفحك الحالي لا يدعم تشغيل تقنية HLS (m3u8).');
-            }
-        }
-
-        // بناء قائمة الجودات المتاحة
-        function buildQualityMenu(levels) {
-            qualityOptionsList.innerHTML = '';
-
-            // خيار تلقائي
-            const autoBtn = document.createElement('button');
-            autoBtn.type = 'button';
-            autoBtn.dataset.level = '-1';
-            autoBtn.className = 'quality-option w-full text-right px-3 py-1.5 text-xs bg-indigo-600/20 text-indigo-300 font-bold hover:bg-indigo-600/30 transition-colors';
-            autoBtn.textContent = 'تلقائي (Auto)';
-            qualityOptionsList.appendChild(autoBtn);
-
-            // ترتيب الجودات من الأعلى إلى الأقل
-            const mapped = levels.map((lvl, idx) => ({ lvl, idx })).sort((a, b) => (b.lvl.height || 0) - (a.lvl.height || 0));
-
-            mapped.forEach(({ lvl, idx }) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.dataset.level = idx;
-                btn.className = 'quality-option w-full text-right px-3 py-1.5 text-xs text-zinc-200 hover:bg-indigo-600/30 transition-colors flex items-center justify-between';
-                const label = lvl.height ? `${lvl.height}p` : `جودة ${idx + 1}`;
-                const bitrate = lvl.bitrate ? `${Math.round(lvl.bitrate / 1000)} kbps` : '';
-                btn.innerHTML = `<span>${label}</span><span class="text-[10px] text-zinc-400 font-mono">${bitrate}</span>`;
-                qualityOptionsList.appendChild(btn);
+        hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+          infoBar.classList.add('visible');
+          if (data.levels && data.levels.length > 0) {
+            data.levels.forEach((level, index) => {
+              const option = document.createElement('option');
+              option.value = index;
+              option.textContent = level.height ? `${level.height}p` : `جودة ${index + 1}`;
+              qualitySelect.appendChild(option);
             });
+          }
 
-            // ربط الأحداث بأزرار الجودة
-            qualityOptionsList.querySelectorAll('.quality-option').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const levelIdx = parseInt(btn.dataset.level, 10);
-                    if (hls) {
-                        hls.currentLevel = levelIdx;
-                    }
-                    qualityOptionsList.querySelectorAll('.quality-option').forEach(b => {
-                        b.classList.remove('bg-indigo-600/20', 'text-indigo-300', 'font-bold');
-                        b.classList.add('text-zinc-200');
-                    });
-                    btn.classList.add('bg-indigo-600/20', 'text-indigo-300', 'font-bold');
-                    btn.classList.remove('text-zinc-200');
-
-                    if (levelIdx === -1) {
-                        qualityLabel.textContent = 'Auto';
-                    } else {
-                        const selected = levels[levelIdx];
-                        qualityLabel.textContent = selected && selected.height ? `${selected.height}p` : `Q${levelIdx + 1}`;
-                    }
-                    qualityMenu.classList.add('hidden');
-                });
+          const playPromise = video.play();
+          if (playPromise !== undefined) {
+            playPromise.then(() => {
+              setPill('playing', 'يعمل الآن');
+            }).catch(() => {
+              setPill('ready', 'جاهز للتشغيل');
+              showStatus('تم تحميل الفيديو بنجاح، اضغط على زر التشغيل داخل الفيديو لبدء العرض.', 'info');
             });
+          }
+        });
+
+        hls.on(Hls.Events.LEVEL_SWITCHED, (event, data) => {
+          const level = hls.levels[data.level];
+          if (level) {
+            streamResEl.textContent = (level.width && level.height) ? `${level.width}×${level.height}` : '—';
+            streamBitrateEl.textContent = level.bitrate ? `${Math.round(level.bitrate / 1000)} kbps` : '—';
+          }
+        });
+
+        hls.on(Hls.Events.LEVEL_LOADED, (event, data) => {
+          streamTypeEl.textContent = data.details.live ? 'بث مباشر (Live)' : 'فيديو مسجل (VOD)';
+        });
+
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            setPill('error', 'تعذر التشغيل');
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              showStatus('فشل تحميل البث: تأكد من صحة الرابط أو من عدم وجود حظر CORS.', 'error');
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              hls.recoverMediaError();
+            } else {
+              showStatus('حدث خطأ أثناء تشغيل الفيديو.', 'error');
+              hls.destroy();
+            }
+          }
+        });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = url;
+        video.addEventListener('loadedmetadata', () => {
+          infoBar.classList.add('visible');
+          streamTypeEl.textContent = 'HLS (تشغيل أصلي)';
+          streamResEl.textContent = (video.videoWidth && video.videoHeight) ? `${video.videoWidth}×${video.videoHeight}` : '—';
+          video.play().then(() => {
+            setPill('playing', 'يعمل الآن');
+          }).catch(() => {
+            setPill('ready', 'جاهز للتشغيل');
+            showStatus('تم تحميل الفيديو، اضغط على زر التشغيل داخل الفيديو لبدء العرض.', 'info');
+          });
+        }, { once: true });
+
+        video.addEventListener('error', () => {
+          setPill('error', 'تعذر التشغيل');
+          showStatus('تعذر تشغيل الرابط، تأكد من صلاحيته.', 'error');
+        }, { once: true });
+      } else {
+        setPill('error', 'غير مدعوم');
+        showStatus('متصفحك لا يدعم تشغيل روابط m3u8 (HLS).', 'error');
+      }
+    }
+
+    playBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      loadStream(urlInput.value);
+    });
+
+    urlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        loadStream(urlInput.value);
+      }
+    });
+
+    qualitySelect.addEventListener('change', () => {
+      if (hls) {
+        hls.currentLevel = parseInt(qualitySelect.value, 10);
+      }
+    });
+
+    speedSelect.addEventListener('change', () => {
+      video.playbackRate = parseFloat(speedSelect.value);
+    });
+
+    shareBtn.addEventListener('click', async () => {
+      const url = urlInput.value.trim();
+      if (!url) {
+        showStatus('أدخل رابط الفيديو أولاً لتتمكن من مشاركته.', 'error');
+        return;
+      }
+      const baseUrl = window.location.origin + window.location.pathname;
+      const shareUrl = `${baseUrl}?url=${encodeURIComponent(url)}&view=1`;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'مشاهدة الفيديو',
+            url: shareUrl
+          });
+          return;
+        } catch (err) {
+          // الانتقال للنسخ الاحتياطي
         }
+      }
 
-        // تبديل التشغيل / الإيقاف المؤقت
-        function togglePlay() {
-            if (video.paused || video.ended) {
-                video.play().catch(() => {});
-            } else {
-                video.pause();
-            }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showStatus('تم نسخ رابط العرض المباشر بنجاح.', 'success');
+      } catch (err) {
+        prompt('انسخ رابط المشاركة التالي:', shareUrl);
+      }
+    });
+
+    // اختصارات لوحة المفاتيح
+    document.addEventListener('keydown', (e) => {
+      if (document.activeElement === urlInput) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        video.paused ? video.play() : video.pause();
+      } else if (e.key === 'm' || e.key === 'M') {
+        video.muted = !video.muted;
+      } else if (e.key === 'f' || e.key === 'F') {
+        if (!document.fullscreenElement) {
+          video.requestFullscreen?.();
+        } else {
+          document.exitFullscreen?.();
         }
+      }
+    });
 
-        // إظهار / إخفاء أدوات التحكم تلقائياً
-        function showControls() {
-            if (emptyState.classList.contains('hidden')) {
-                controlsOverlay.classList.remove('opacity-0', 'pointer-events-none');
-                clearTimeout(controlsTimeout);
-                if (!video.paused) {
-                    controlsTimeout = setTimeout(() => {
-                        if (speedMenu.classList.contains('hidden') && qualityMenu.classList.contains('hidden')) {
-                            controlsOverlay.classList.add('opacity-0', 'pointer-events-none');
-                        }
-                    }, 3000);
-                }
-            }
-        }
+    // التشغيل التلقائي عند فتح رابط مشارك
+    const params = new URLSearchParams(window.location.search);
+    const sharedUrl = params.get('url') || params.get('src') || params.get('link');
+    const isDirectView = params.get('view') === '1' || params.get('embed') === '1' || params.get('clean') === '1';
 
-        // أحداث النموذج والأزرار
-        streamForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            loadStream(m3u8Input.value);
-        });
+    if (isDirectView) {
+      document.body.classList.add('direct-view-mode');
+    }
 
-        m3u8Input.addEventListener('input', () => {
-            if (m3u8Input.value.length > 0) {
-                clearInputBtn.classList.remove('hidden');
-                clearInputBtn.classList.add('flex');
-            } else {
-                clearInputBtn.classList.add('hidden');
-                clearInputBtn.classList.remove('flex');
-            }
-        });
-
-        videoTitleInput.addEventListener('input', () => {
-            updateVideoTitle(videoTitleInput.value);
-        });
-
-        clearInputBtn.addEventListener('click', () => {
-            m3u8Input.value = '';
-            clearInputBtn.classList.add('hidden');
-            clearInputBtn.classList.remove('flex');
-            m3u8Input.focus();
-        });
-
-        shareBtn.addEventListener('click', shareStream);
-
-        closeErrorBtn.addEventListener('click', hideError);
-
-        // أحداث الفيديو
-        video.addEventListener('play', () => {
-            iconPlay.classList.add('hidden');
-            iconPause.classList.remove('hidden');
-            centerPlayBtn.classList.add('hidden');
-            setStatus('قيد التشغيل', 'bg-emerald-500');
-            showControls();
-        });
-
-        video.addEventListener('pause', () => {
-            iconPlay.classList.remove('hidden');
-            iconPause.classList.add('hidden');
-            if (emptyState.classList.contains('hidden')) {
-                centerPlayBtn.classList.remove('hidden');
-            }
-            setStatus('متوقف مؤقتاً', 'bg-amber-400');
-            controlsOverlay.classList.remove('opacity-0', 'pointer-events-none');
-        });
-
-        video.addEventListener('waiting', () => {
-            loadingSpinner.classList.remove('hidden');
-        });
-
-        video.addEventListener('playing', () => {
-            loadingSpinner.classList.add('hidden');
-        });
-
-        video.addEventListener('timeupdate', () => {
-            if (!isSeeking && video.duration && isFinite(video.duration)) {
-                const pct = (video.currentTime / video.duration) * 100;
-                progressBar.style.width = `${pct}%`;
-                seekSlider.value = pct;
-                timeDisplay.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
-            }
-            // تحديث شريط التحميل المسبق (Buffer)
-            if (video.buffered.length > 0 && video.duration && isFinite(video.duration)) {
-                const bufferedEnd = video.buffered.end(video.buffered.length - 1);
-                const bufferPct = (bufferedEnd / video.duration) * 100;
-                bufferBar.style.width = `${Math.min(bufferPct, 100)}%`;
-            }
-        });
-
-        // أحداث التحكم بالمشغل
-        playPauseBtn.addEventListener('click', togglePlay);
-        centerPlayBtn.addEventListener('click', togglePlay);
-        video.addEventListener('click', togglePlay);
-
-        rewindBtn.addEventListener('click', () => {
-            video.currentTime = Math.max(0, video.currentTime - 10);
-        });
-
-        forwardBtn.addEventListener('click', () => {
-            if (video.duration) {
-                video.currentTime = Math.min(video.duration, video.currentTime + 10);
-            }
-        });
-
-        // التحكم بالصوت
-        muteBtn.addEventListener('click', () => {
-            video.muted = !video.muted;
-        });
-
-        volumeSlider.addEventListener('input', (e) => {
-            video.volume = parseFloat(e.target.value);
-            video.muted = video.volume === 0;
-        });
-
-        video.addEventListener('volumechange', () => {
-            if (video.muted || video.volume === 0) {
-                iconVolHigh.classList.add('hidden');
-                iconVolMute.classList.remove('hidden');
-                volumeSlider.value = 0;
-            } else {
-                iconVolHigh.classList.remove('hidden');
-                iconVolMute.classList.add('hidden');
-                volumeSlider.value = video.volume;
-            }
-        });
-
-        // السحب على شريط التقدم
-        seekSlider.addEventListener('input', (e) => {
-            isSeeking = true;
-            const pct = parseFloat(e.target.value);
-            progressBar.style.width = `${pct}%`;
-            if (video.duration && isFinite(video.duration)) {
-                timeDisplay.textContent = `${formatTime((pct / 100) * video.duration)} / ${formatTime(video.duration)}`;
-            }
-        });
-
-        seekSlider.addEventListener('change', (e) => {
-            if (video.duration && isFinite(video.duration)) {
-                const pct = parseFloat(e.target.value);
-                video.currentTime = (pct / 100) * video.duration;
-            }
-            isSeeking = false;
-        });
-
-        // معاينة الوقت عند تمرير المؤشر فوق شريط التقدم
-        progressWrapper.addEventListener('mousemove', (e) => {
-            if (!video.duration || !isFinite(video.duration) || isLive) {
-                seekTooltip.classList.add('hidden');
-                return;
-            }
-            const rect = progressWrapper.getBoundingClientRect();
-            const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-            seekTooltip.style.left = `${pos * 100}%`;
-            seekTooltip.textContent = formatTime(pos * video.duration);
-            seekTooltip.classList.remove('hidden');
-        });
-
-        progressWrapper.addEventListener('mouseleave', () => {
-            seekTooltip.classList.add('hidden');
-        });
-
-        // قوائم السرعة والجودة
-        speedBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            speedMenu.classList.toggle('hidden');
-            qualityMenu.classList.add('hidden');
-        });
-
-        qualityBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            qualityMenu.classList.toggle('hidden');
-            speedMenu.classList.add('hidden');
-        });
-
-        document.querySelectorAll('.speed-option').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const spd = parseFloat(btn.dataset.speed);
-                video.playbackRate = spd;
-                speedLabel.textContent = `${spd}x`;
-                document.querySelectorAll('.speed-option').forEach(b => {
-                    b.classList.remove('bg-indigo-600/20', 'text-indigo-300', 'font-bold');
-                });
-                btn.classList.add('bg-indigo-600/20', 'text-indigo-300', 'font-bold');
-                speedMenu.classList.add('hidden');
-            });
-        });
-
-        document.addEventListener('click', () => {
-            speedMenu.classList.add('hidden');
-            qualityMenu.classList.add('hidden');
-        });
-
-        // وضع صورة داخل صورة (PiP)
-        pipBtn.addEventListener('click', async () => {
-            try {
-                if (document.pictureInPictureElement) {
-                    await document.exitPictureInPicture();
-                } else if (document.pictureInPictureEnabled && video.readyState >= 1) {
-                    await video.requestPictureInPicture();
-                }
-            } catch (err) {
-                console.warn('PiP Error:', err);
-            }
-        });
-
-        // ملء الشاشة
-        fullscreenBtn.addEventListener('click', () => {
-            if (!document.fullscreenElement) {
-                playerContainer.requestFullscreen().catch(() => {});
-            } else {
-                document.exitFullscreen().catch(() => {});
-            }
-        });
-
-        document.addEventListener('fullscreenchange', () => {
-            if (document.fullscreenElement) {
-                iconFsEnter.classList.add('hidden');
-                iconFsExit.classList.remove('hidden');
-            } else {
-                iconFsEnter.classList.remove('hidden');
-                iconFsExit.classList.add('hidden');
-            }
-        });
-
-        // إظهار أدوات التحكم عند تحريك الماوس أو اللمس
-        playerContainer.addEventListener('mousemove', showControls);
-        playerContainer.addEventListener('touchstart', showControls);
-
-        // اختصارات لوحة المفاتيح
-        document.addEventListener('keydown', (e) => {
-            if (document.activeElement === m3u8Input) return;
-            if (emptyState.classList.contains('hidden')) {
-                switch (e.code) {
-                    case 'Space':
-                        e.preventDefault();
-                        togglePlay();
-                        break;
-                    case 'KeyM':
-                        video.muted = !video.muted;
-                        break;
-                    case 'KeyF':
-                        fullscreenBtn.click();
-                        break;
-                    case 'ArrowRight':
-                        video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
-                        break;
-                    case 'ArrowLeft':
-                        video.currentTime = Math.max(0, video.currentTime - 10);
-                        break;
-                }
-            }
-        });
-
-        // قراءة رابط m3u8 تلقائياً من عنوان الصفحة عند الفتح (?url= أو ?src= أو ?link=)
-        window.addEventListener('DOMContentLoaded', () => {
-            const params = new URLSearchParams(window.location.search);
-            const directUrl = params.get('url') || params.get('src') || params.get('link');
-            const directTitle = params.get('title') || '';
-            if (directTitle) {
-                videoTitleInput.value = directTitle;
-                updateVideoTitle(directTitle);
-            }
-            if (directUrl) {
-                m3u8Input.value = directUrl;
-                clearInputBtn.classList.remove('hidden');
-                clearInputBtn.classList.add('flex');
-                loadStream(directUrl);
-            }
-        });
-    </script>
+    if (sharedUrl) {
+      urlInput.value = sharedUrl;
+      clearBtn.style.display = 'block';
+      loadStream(sharedUrl);
+    }
+  </script>
 </body>
 </html>
