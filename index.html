@@ -150,7 +150,28 @@
                     </button>
                 </div>
             </form>
+
+            <!-- مربع عنوان الفيديو (اختياري) -->
+            <div class="mt-2.5 relative">
+                <div class="absolute inset-y-0 right-0 flex items-center pr-3.5 pointer-events-none text-zinc-500">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/>
+                    </svg>
+                </div>
+                <input 
+                    type="text" 
+                    id="video-title-input" 
+                    placeholder="عنوان الفيديو (اختياري) — يظهر أعلى المشغل وعند المشاركة" 
+                    class="w-full bg-zinc-950/80 border border-zinc-800/80 text-white text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block pr-10 pl-4 py-2 transition-all placeholder:text-zinc-600"
+                >
+            </div>
         </section>
+
+        <!-- عرض عنوان الفيديو أعلى المشغل (مخفي افتراضياً حتى يُكتب عنوان) -->
+        <div id="video-title-display" class="hidden px-4 py-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800/80 flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
+            <h2 id="video-title-text" class="text-sm sm:text-base font-bold text-white truncate"></h2>
+        </div>
 
         <!-- رسالة الخطأ (مخفية افتراضياً) -->
         <div id="error-banner" class="hidden bg-red-500/10 border border-red-500/30 rounded-2xl p-4 flex items-start gap-3 text-red-200 transition-all">
@@ -376,6 +397,9 @@
         // عناصر الواجهة
         const streamForm = document.getElementById('stream-form');
         const m3u8Input = document.getElementById('m3u8-input');
+        const videoTitleInput = document.getElementById('video-title-input');
+        const videoTitleDisplay = document.getElementById('video-title-display');
+        const videoTitleText = document.getElementById('video-title-text');
         const clearInputBtn = document.getElementById('clear-input-btn');
         const shareBtn = document.getElementById('share-btn');
         const toastNotification = document.getElementById('toast-notification');
@@ -463,40 +487,40 @@
                 return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
             }
             return Promise.resolve(fallbackCopy(text));
-        }
-
-        function fallbackCopy(text) {
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.focus();
-            ta.select();
-            try {
-                document.execCommand('copy');
-            } catch (e) {
-                console.warn('Copy failed', e);
+        // تحديث عرض عنوان الفيديو أعلى المشغل وفي تبويب المتصفح
+        function updateVideoTitle(title) {
+            const cleanTitle = (title || '').trim();
+            if (cleanTitle) {
+                videoTitleText.textContent = cleanTitle;
+                videoTitleDisplay.classList.remove('hidden');
+                document.title = `${cleanTitle} | مشغل فيديو HLS`;
+            } else {
+                videoTitleText.textContent = '';
+                videoTitleDisplay.classList.add('hidden');
+                document.title = 'مشغل البث المباشر والفيديو (HLS / M3U8)';
             }
-            document.body.removeChild(ta);
         }
 
         // إنشاء رابط مشاركة مباشر ومشاركته
         async function shareStream() {
             const rawUrl = m3u8Input.value.trim();
+            const rawTitle = videoTitleInput.value.trim();
             if (!rawUrl) {
                 showError('لا يوجد رابط للمشاركة', 'الرجاء إدخال رابط m3u8 أولاً قبل الضغط على زر المشاركة.');
                 m3u8Input.focus();
                 return;
             }
             hideError();
-            const shareUrl = `${window.location.origin}${window.location.pathname}?url=${encodeURIComponent(rawUrl)}`;
+            let shareUrl = `${window.location.origin}${window.location.pathname}?url=${encodeURIComponent(rawUrl)}`;
+            if (rawTitle) {
+                shareUrl += `&title=${encodeURIComponent(rawTitle)}`;
+            }
 
             if (navigator.share) {
                 try {
                     await navigator.share({
-                        title: 'مشاهدة بث مباشر',
-                        text: 'افتح رابط البث مباشرة عبر مشغل الفيديو:',
+                        title: rawTitle || 'مشاهدة بث مباشر',
+                        text: rawTitle ? `${rawTitle} — افتح رابط البث مباشرة:` : 'افتح رابط البث مباشرة عبر مشغل الفيديو:',
                         url: shareUrl
                     });
                     return;
@@ -561,7 +585,11 @@
             if (Hls.isSupported()) {
                 hls = new Hls({
                     enableWorker: true,
-                    lowLatencyMode: true,
+                    lowLatencyMode: false,
+                    maxBufferLength: 30,
+                    maxMaxBufferLength: 60,
+                    backBufferLength: 30,
+                    startLevel: -1,
                 });
 
                 hls.loadSource(cleanUrl);
@@ -745,6 +773,10 @@
                 clearInputBtn.classList.add('hidden');
                 clearInputBtn.classList.remove('flex');
             }
+        });
+
+        videoTitleInput.addEventListener('input', () => {
+            updateVideoTitle(videoTitleInput.value);
         });
 
         clearInputBtn.addEventListener('click', () => {
@@ -968,6 +1000,11 @@
         window.addEventListener('DOMContentLoaded', () => {
             const params = new URLSearchParams(window.location.search);
             const directUrl = params.get('url') || params.get('src') || params.get('link');
+            const directTitle = params.get('title') || '';
+            if (directTitle) {
+                videoTitleInput.value = directTitle;
+                updateVideoTitle(directTitle);
+            }
             if (directUrl) {
                 m3u8Input.value = directUrl;
                 clearInputBtn.classList.remove('hidden');
